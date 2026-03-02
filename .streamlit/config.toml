@@ -1,0 +1,10 @@
+# Streamlit config for deployment (Render, Docker)
+# Ensures static assets and WebSocket work correctly behind the proxy
+
+[server]
+headless = true
+enableCORS = false
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
