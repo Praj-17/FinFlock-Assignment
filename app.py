@@ -5,14 +5,23 @@ Financial Data Extraction, Processing, and Analysis.
 import streamlit as st
 import pandas as pd
 from datetime import date
-import plotly.graph_objects as go
 
 from src.config import DEFAULT_TICKERS, default_start_date, default_end_date
 from src.data_fetcher import fetch_historical_data
 from src.data_cleaner import build_returns_dataframe
 from src.feature_engineer import add_features_all
 from src.analytics import compute_all_analytics
-from src.visualizer import plot_price_history, plot_ma_vs_price, plot_correlation_heatmap
+from src.visualizer import (
+    plot_price_history,
+    plot_ma_vs_price,
+    plot_correlation_heatmap,
+    plot_cumulative_returns,
+    plot_returns_distribution,
+    plot_rolling_volatility,
+    plot_volume,
+    plot_daily_returns_ts,
+    plot_strategy_cumulative,
+)
 from src.strategy import run_strategy
 
 # Page config
@@ -168,16 +177,48 @@ with tab_analytics:
 with tab_charts:
     st.markdown('<p class="section-header">Price history</p>', unsafe_allow_html=True)
     fig1 = plot_price_history(with_features)
-    st.plotly_chart(fig1, width='stretch')
+    st.plotly_chart(fig1, use_container_width=True)
+
+    st.markdown('<p class="section-header">Cumulative returns (normalized to 100)</p>', unsafe_allow_html=True)
+    fig_cum = plot_cumulative_returns(with_features)
+    st.plotly_chart(fig_cum, use_container_width=True)
+
     st.markdown('<p class="section-header">Moving averages vs price (one stock)</p>', unsafe_allow_html=True)
     ma_pick = st.selectbox("Stock for MA chart", ticker_list, key="ma_pick")
     if ma_pick:
         fig2 = plot_ma_vs_price(with_features[ma_pick], ma_pick)
-        st.plotly_chart(fig2, width='stretch')
+        st.plotly_chart(fig2, use_container_width=True)
+
+    st.markdown('<p class="section-header">Daily returns over time</p>', unsafe_allow_html=True)
+    ret_ts_pick = st.selectbox("Stock for returns series (or All)", ["All"] + ticker_list, key="ret_ts_pick")
+    ticker_for_ret_ts = None if ret_ts_pick == "All" else ret_ts_pick
+    fig_ret_ts = plot_daily_returns_ts(with_features, ticker=ticker_for_ret_ts)
+    st.plotly_chart(fig_ret_ts, use_container_width=True)
+
+    st.markdown('<p class="section-header">Returns distribution</p>', unsafe_allow_html=True)
+    dist_pick = st.selectbox("Stock for distribution (or All)", ["All"] + ticker_list, key="dist_pick")
+    ticker_for_dist = None if dist_pick == "All" else dist_pick
+    fig_dist = plot_returns_distribution(with_features, ticker=ticker_for_dist)
+    st.plotly_chart(fig_dist, use_container_width=True)
+
+    st.markdown('<p class="section-header">Rolling 30-day volatility (annualized)</p>', unsafe_allow_html=True)
+    vol_pick = st.selectbox("Stock for volatility (or All)", ["All"] + ticker_list, key="vol_pick")
+    ticker_for_vol = None if vol_pick == "All" else vol_pick
+    fig_vol = plot_rolling_volatility(with_features, ticker=ticker_for_vol)
+    st.plotly_chart(fig_vol, use_container_width=True)
+
+    st.markdown('<p class="section-header">Trading volume</p>', unsafe_allow_html=True)
+    vol_chart_pick = st.selectbox("Stock for volume", ticker_list, key="vol_chart_pick")
+    if vol_chart_pick and "Volume" in with_features.get(vol_chart_pick, pd.DataFrame()).columns:
+        fig_volume = plot_volume(with_features[vol_chart_pick], vol_chart_pick)
+        st.plotly_chart(fig_volume, use_container_width=True)
+    else:
+        st.caption("Volume data is shown when available from the data source.")
+
     st.markdown('<p class="section-header">Correlation heatmap</p>', unsafe_allow_html=True)
     if corr_matrix is not None:
         fig3 = plot_correlation_heatmap(corr_matrix)
-        st.plotly_chart(fig3, width='stretch')
+        st.plotly_chart(fig3, use_container_width=True)
 
 with tab_strategy:
     st.markdown('<p class="section-header">MA crossover strategy</p>', unsafe_allow_html=True)
@@ -191,10 +232,12 @@ with tab_strategy:
                 st.metric("Strategy cumulative return", f"{(res['strategy_cumulative'] - 1) * 100:.2f}%")
             with c2:
                 st.metric("Buy & hold cumulative return", f"{(res['buy_hold_cumulative'] - 1) * 100:.2f}%")
-            fig = go.Figure()
-            fig.add_trace(go.Scatter(x=res["dates"], y=res["strategy_cumulative_series"], name="Strategy"))
-            fig.add_trace(go.Scatter(x=res["dates"], y=res["buy_hold_cumulative_series"], name="Buy & hold"))
-            fig.update_layout(title=f"{strat_pick} – Cumulative returns", xaxis_title="Date", yaxis_title="Cumulative return", legend_title="")
-            st.plotly_chart(fig, width='stretch')
+            fig_strat = plot_strategy_cumulative(
+                res["dates"],
+                res["strategy_cumulative_series"],
+                res["buy_hold_cumulative_series"],
+                strat_pick,
+            )
+            st.plotly_chart(fig_strat, use_container_width=True)
         else:
             st.warning("Strategy data not available for this ticker.")
